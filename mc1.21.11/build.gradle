@@ -1,5 +1,5 @@
 plugins { id 'fabric-loom' version '1.14-SNAPSHOT' }
-version = '1.3.0-mc1.21.11'
+version = '1.4.1-mc1.21.11'
 group = 'solartagger'
 dependencies {
     minecraft 'com.mojang:minecraft:1.21.11'

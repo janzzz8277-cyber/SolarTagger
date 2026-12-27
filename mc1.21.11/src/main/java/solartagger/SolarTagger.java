@@ -5,6 +5,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
 import org.lwjgl.glfw.GLFW;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -43,6 +46,20 @@ public class SolarTagger implements ClientModInitializer {
     public static final List<String> MODES =
         List.of("Overall","Sword","Axe","UHC","Pot","NethOP","SMP","Mace","Vanilla");
 
+    // set when settings or player data change, so server holograms get rebuilt
+    private static volatile boolean dirty;
+
+    private static void refreshHolograms(Minecraft client) {
+        if (!dirty || client.level == null) return;
+        dirty = false;
+        for (Entity entity : client.level.entitiesForRendering()) {
+            if (!(entity instanceof Display.TextDisplay)) continue;
+            // re-applying the same data makes the game read the text again
+            var values = entity.getEntityData().getNonDefaultValues();
+            if (values != null) entity.getEntityData().assignValues(values);
+        }
+    }
+
     public static int loaded() { return players.size(); }
 
     private static Path file() {
@@ -60,6 +77,7 @@ public class SolarTagger implements ClientModInitializer {
     }
 
     public static void save() {
+        dirty = true;
         Properties p = new Properties();
         p.setProperty("enabled", "" + enabled);
         p.setProperty("showTier", "" + showTier);
@@ -96,6 +114,7 @@ public class SolarTagger implements ClientModInitializer {
             "key.solartagger.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K,
             KeyMapping.Category.register(Identifier.fromNamespaceAndPath("solartagger", "main"))));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            refreshHolograms(client);
             while (key.consumeClick()) client.setScreen(new MenuScreen());
         });
         Executors.newSingleThreadScheduledExecutor(r -> {
@@ -120,7 +139,7 @@ public class SolarTagger implements ClientModInitializer {
                     .forEach(r -> ranks.put(r.getKey(), r.getValue().getAsString()));
                 next.put(p.get("username").getAsString().toLowerCase(Locale.ROOT), ranks);
             }
-            players = next;
+            if (!next.equals(players)) { players = next; dirty = true; }
         } catch (Exception ex) {
             System.err.println("[SolarTagger] " + ex);
         }

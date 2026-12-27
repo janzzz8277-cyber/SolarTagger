@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "solartagger",
-  "version": "1.3.0-mc1.21.11",
+  "version": "1.4.1-mc26.1",
   "name": "SolarTagger",
   "description": "Shows SolarTiers PvP tiers next to player names.",
   "icon": "assets/solartagger/icon.png",
   "environment": "client",
   "entrypoints": { "client": ["solartagger.SolarTagger"] },
   "mixins": ["solartagger.mixins.json"],
-  "depends": { "fabricloader": ">=0.18.0", "minecraft": "1.21.11", "java": ">=21", "fabric-api": "*" }
+  "depends": { "fabricloader": ">=0.18.0", "minecraft": "~26.1", "java": ">=25", "fabric-api": "*" }
 }
