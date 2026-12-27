@@ -1,6 +1,11 @@
 package solartagger;
 
 import com.google.gson.*;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.minecraft.client.KeyMapping;
+import org.lwjgl.glfw.GLFW;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
@@ -33,11 +38,56 @@ public class SolarTagger implements ClientModInitializer {
         .withColor(ChatFormatting.WHITE);
 
     private static volatile Map<String, Map<String, String>> players = Map.of();
-    private static volatile String mode = "Overall";
+    public static boolean enabled = true, showTier = true, inTab = true, aboveHead = true;
+    public static String mode = "Overall";
+    public static final List<String> MODES =
+        List.of("Overall","Sword","Axe","UHC","Pot","NethOP","SMP","Mace","Vanilla");
+
+    public static int loaded() { return players.size(); }
+
+    private static Path file() {
+        return FabricLoader.getInstance().getConfigDir().resolve("solartagger.properties");
+    }
+
+    private static void load() {
+        Properties p = new Properties();
+        try (var in = Files.newInputStream(file())) { p.load(in); } catch (Exception ignored) {}
+        enabled = Boolean.parseBoolean(p.getProperty("enabled", "true"));
+        showTier = Boolean.parseBoolean(p.getProperty("showTier", "true"));
+        inTab = Boolean.parseBoolean(p.getProperty("inTab", "true"));
+        aboveHead = Boolean.parseBoolean(p.getProperty("aboveHead", "true"));
+        mode = p.getProperty("mode", "Overall");
+    }
+
+    public static void save() {
+        Properties p = new Properties();
+        p.setProperty("enabled", "" + enabled);
+        p.setProperty("showTier", "" + showTier);
+        p.setProperty("inTab", "" + inTab);
+        p.setProperty("aboveHead", "" + aboveHead);
+        p.setProperty("mode", mode);
+        try (var out = Files.newOutputStream(file())) { p.store(out, "SolarTagger"); }
+        catch (Exception ex) { System.err.println("[SolarTagger] " + ex); }
+    }
+
+    /** For server holograms: tags a text that contains a ranked player's name. */
+    public static Component tagText(Component text) {
+        if (!enabled || !aboveHead || text == null) return text;
+        for (String word : text.getString().split("[^A-Za-z0-9_]+"))
+            if (players.containsKey(word.toLowerCase(Locale.ROOT))) return tag(word, text);
+        return text;
+    }
     private final HttpClient http = HttpClient.newHttpClient();
 
     @Override
     public void onInitializeClient() {
+        load();
+        KeyMapping key = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+            "key.solartagger.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K,
+            KeyMapping.Category.register(Identifier.fromNamespaceAndPath("solartagger", "main"))));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            while (key.consumeClick()) client.setScreen(new MenuScreen());
+        });
         Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "SolarTagger");
             t.setDaemon(true);
@@ -47,10 +97,6 @@ public class SolarTagger implements ClientModInitializer {
 
     private void refresh() {
         try {
-            Path cfg = FabricLoader.getInstance().getConfigDir().resolve("solartagger.txt");
-            if (!Files.exists(cfg)) Files.writeString(cfg, "Overall");
-            mode = Files.readString(cfg).trim();
-
             HttpRequest req = HttpRequest.newBuilder(URI.create(URL + "?t=" + System.currentTimeMillis())).build();
             HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (res.statusCode() != 200) return;
@@ -58,6 +104,7 @@ public class SolarTagger implements ClientModInitializer {
             Map<String, Map<String, String>> next = new HashMap<>();
             for (JsonElement e : JsonParser.parseString(res.body()).getAsJsonObject().getAsJsonArray("players")) {
                 JsonObject p = e.getAsJsonObject();
+                if (!p.has("rankings") || !p.has("username")) continue;
                 Map<String, String> ranks = new LinkedHashMap<>();
                 p.getAsJsonObject("rankings").entrySet()
                     .forEach(r -> ranks.put(r.getKey(), r.getValue().getAsString()));
@@ -72,7 +119,7 @@ public class SolarTagger implements ClientModInitializer {
     /** Returns the name with a tier in front, or the name unchanged if unranked. */
     public static Component tag(String username, Component original) {
         Map<String, String> ranks = players.get(username.toLowerCase(Locale.ROOT));
-        if (ranks == null) return original;
+        if (!enabled || ranks == null) return original;
 
         int best = Integer.MAX_VALUE;
         String bestMode = "";
@@ -88,10 +135,9 @@ public class SolarTagger implements ClientModInitializer {
             ? Component.literal(String.valueOf((char) (0xE000 + icon))).withStyle(ICON_STYLE)
             : Component.literal(bestMode);
 
-        return Component.empty()
-            .append(logo)
-            .append(Component.literal(" " + ORDER.get(best)).withStyle(COLORS[best / 2]))
-            .append(Component.literal(" | ").withStyle(ChatFormatting.DARK_GRAY))
-            .append(original);
+        var out = Component.empty();
+        if (showTier)
+            out.append(Component.literal(ORDER.get(best) + " ").withStyle(COLORS[best / 2]));
+        return out.append(logo).append(" ").append(original);
     }
 }

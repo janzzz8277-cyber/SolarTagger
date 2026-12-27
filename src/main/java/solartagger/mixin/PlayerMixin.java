@@ -13,7 +13,7 @@ public class PlayerMixin {
     @Inject(method = "getDisplayName", at = @At("RETURN"), cancellable = true)
     private void solartagger$name(CallbackInfoReturnable<Component> cir) {
         Player self = (Player) (Object) this;
-        if (self.level().isClientSide())
+        if (self.level().isClientSide() && SolarTagger.aboveHead)
             cir.setReturnValue(SolarTagger.tag(self.getGameProfile().name(), cir.getReturnValue()));
     }
 }

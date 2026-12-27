@@ -1,9 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "solartagger",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "SolarTagger",
   "description": "Shows SolarTiers PvP tiers next to player names.",
+  "icon": "assets/solartagger/icon.png",
   "environment": "client",
   "entrypoints": { "client": ["solartagger.SolarTagger"] },
   "mixins": ["solartagger.mixins.json"],

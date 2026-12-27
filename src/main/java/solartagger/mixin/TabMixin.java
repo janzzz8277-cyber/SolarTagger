@@ -13,6 +13,6 @@ import solartagger.SolarTagger;
 public class TabMixin {
     @Inject(method = "getNameForDisplay", at = @At("RETURN"), cancellable = true)
     private void solartagger$tab(PlayerInfo info, CallbackInfoReturnable<Component> cir) {
-        cir.setReturnValue(SolarTagger.tag(info.getProfile().name(), cir.getReturnValue()));
+        if (SolarTagger.inTab) cir.setReturnValue(SolarTagger.tag(info.getProfile().name(), cir.getReturnValue()));
     }
 }
