@@ -12,6 +12,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '9.2.1' }
       - run: gradle build
-      - run: gh release create "v${{ github.run_number }}" build/libs/*.jar --title "SolarTagger ${{ github.run_number }}" --notes "SolarTagger"
+      - run: gh release create "v${{ github.run_number }}" build/libs/*.jar --title "SolarTagger for Minecraft 1.21.11 (build ${{ github.run_number }})" --notes "SolarTagger"
         env:
           GH_TOKEN: ${{ github.token }}

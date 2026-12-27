@@ -72,7 +72,17 @@ public class SolarTagger implements ClientModInitializer {
 
     /** For server holograms: tags a text that contains a ranked player's name. */
     public static Component tagText(Component text) {
-        if (!enabled || !aboveHead || text == null) return text;
+        return aboveHead ? findAndTag(text) : text;
+    }
+
+    /** For tab lists where the server uses its own entry names. */
+    public static Component tagTab(String username, Component text) {
+        return players.containsKey(username.toLowerCase(Locale.ROOT))
+            ? tag(username, text) : findAndTag(text);
+    }
+
+    private static Component findAndTag(Component text) {
+        if (!enabled || text == null) return text;
         for (String word : text.getString().split("[^A-Za-z0-9_]+"))
             if (players.containsKey(word.toLowerCase(Locale.ROOT))) return tag(word, text);
         return text;
@@ -128,16 +138,22 @@ public class SolarTagger implements ClientModInitializer {
             int i = ORDER.indexOf(r.getValue());
             if (i >= 0 && i < best) { best = i; bestMode = r.getKey(); }
         }
-        if (best == Integer.MAX_VALUE) return original;
+        boolean unranked = best == Integer.MAX_VALUE;
+        if (unranked) {
+            if (mode.equalsIgnoreCase("Overall")) return original;
+            bestMode = mode; // show "UR" for the mode picked in the menu
+        }
 
         int icon = ICONS.indexOf(bestMode.toLowerCase(Locale.ROOT));
         Component logo = icon >= 0
             ? Component.literal(String.valueOf((char) (0xE000 + icon))).withStyle(ICON_STYLE)
             : Component.literal(bestMode);
 
-        var out = Component.empty();
+        // logo first, then the tier, then the name
+        var out = Component.empty().append(logo).append(" ");
         if (showTier)
-            out.append(Component.literal(ORDER.get(best) + " ").withStyle(COLORS[best / 2]));
-        return out.append(logo).append(" ").append(original);
+            out.append(Component.literal((unranked ? "UR" : ORDER.get(best)) + " ")
+                .withStyle(unranked ? ChatFormatting.DARK_GRAY : COLORS[best / 2]));
+        return out.append(original);
     }
 }
