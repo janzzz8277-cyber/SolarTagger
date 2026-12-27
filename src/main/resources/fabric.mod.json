@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "solartagger",
+  "version": "1.1.0",
+  "name": "SolarTagger",
+  "description": "Shows SolarTiers PvP tiers next to player names.",
+  "environment": "client",
+  "entrypoints": { "client": ["solartagger.SolarTagger"] },
+  "mixins": ["solartagger.mixins.json"],
+  "depends": { "fabricloader": ">=0.18.0", "minecraft": "1.21.11", "java": ">=21", "fabric-api": "*" }
+}
